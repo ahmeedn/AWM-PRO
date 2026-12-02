@@ -1,0 +1,87 @@
+:root {
+  --bg: #0b0b0d; --panel: #141416; --accent: #ff3b30; --text: #f4f4f5; --muted: #9a9aa3;
+  --card-w: clamp(150px, 42vw, 220px);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; min-height: 100vh; color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: linear-gradient(rgba(11,11,13,.82), rgba(11,11,13,.92)), url("../assets/bg.jpg") center / cover fixed;
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 12px 24px;
+  align-items: center; justify-content: space-between; padding: 12px clamp(16px, 4vw, 48px);
+  background: rgba(0,0,0,.88); backdrop-filter: blur(8px); border-bottom: 1px solid #222;
+}
+.logo { text-decoration: none; font-family: Impact, "Arial Black", sans-serif; line-height: 1; display: flex; align-items: baseline; gap: 6px; }
+.logo-awm { color: var(--accent); font-size: 2.6rem; }
+.logo-cinema { color: #fff; font-size: 1.8rem; }
+
+.search { position: relative; flex: 1 1 280px; max-width: 520px; }
+.search input {
+  width: 100%; height: 46px; padding: 0 52px 0 20px; border: 2px solid transparent; border-radius: 999px;
+  font-size: 1rem; background: #fff; color: #111; outline: none; transition: border-color .2s, box-shadow .2s;
+}
+.search input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(255,59,48,.25); }
+.search button {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px;
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer; display: grid; place-items: center;
+}
+.search button:hover img { transform: scale(1.2); }
+.search button img { transition: transform .2s; }
+
+main { padding: 24px clamp(8px, 3vw, 40px) 8px; display: grid; gap: 28px; }
+.shelf h2 { margin: 0 0 10px 6px; font-size: clamp(1.1rem, 2.5vw, 1.5rem); border-left: 4px solid var(--accent); padding-left: 10px; }
+
+.row { display: flex; align-items: center; gap: 6px; }
+.track {
+  flex: 1; display: flex; gap: 16px; padding: 16px; overflow-x: auto; min-height: 340px;
+  background: var(--panel); border-radius: 16px; scroll-snap-type: x proximity; scrollbar-width: none; outline-offset: 2px;
+}
+.track::-webkit-scrollbar { display: none; }
+.arrow {
+  flex: none; width: 44px; height: 88px; border: 0; border-radius: 12px; cursor: pointer;
+  background: rgba(255,255,255,.06); color: var(--accent); font-size: 1.6rem; transition: background .2s;
+}
+.arrow:hover, .arrow:focus-visible { background: rgba(255,59,48,.25); }
+
+.card {
+  position: relative; flex: none; width: var(--card-w); aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden;
+  text-decoration: none; color: inherit; scroll-snap-align: start; background: #222; transition: transform .25s;
+}
+.card:hover, .card:focus-visible { transform: translateY(-4px) scale(1.03); outline: 2px solid var(--accent); }
+.card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.caption {
+  position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: 2px; padding: 28px 10px 10px;
+  background: linear-gradient(transparent, rgba(0,0,0,.92)); text-align: center;
+}
+.caption strong { font-size: .95rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.caption small { color: var(--muted); }
+
+.status { min-height: 1.4em; margin: 6px 8px 0; color: var(--muted); font-size: .9rem; }
+footer { padding: 24px 16px 32px; text-align: center; color: #cfcfd4; font-family: Georgia, serif; }
+footer p { margin: 0; }
+
+@media (max-width: 600px) {
+  .arrow { display: none; }
+  .logo-awm { font-size: 2.1rem; } .logo-cinema { font-size: 1.4rem; }
+  .track { min-height: 300px; padding: 12px; gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- Loading skeleton & retry ---------- */
+.skeleton {
+  background: linear-gradient(100deg, #1d1d20 30%, #2a2a2e 50%, #1d1d20 70%) 0 0 / 200% 100%;
+  animation: shimmer 1.2s linear infinite; pointer-events: none;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+.retry {
+  margin-left: 6px; padding: 4px 12px; border: 1px solid var(--accent); border-radius: 999px;
+  background: transparent; color: var(--accent); cursor: pointer; font: inherit;
+}
+.retry:hover, .retry:focus-visible { background: var(--accent); color: #fff; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }

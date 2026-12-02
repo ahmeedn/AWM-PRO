@@ -1,37 +1,44 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>X&O</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Tic-Tac-Toe (X&O) – play against the computer or a friend.">
+  <meta name="theme-color" content="#14161f">
+  <title>X&amp;O – Tic-Tac-Toe</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="main">
-        <div class="mode"></div>
-        <div class="op">
-            <button class="AI">AI</button>
-            <button class="oneVone">1&1</button>
+  <main class="app">
+    <h1>X<span>&amp;</span>O</h1>
 
-        </div>
-     
-        <div class="game">
-            <div class="box"></div>
-            <div class="box"></div>
-            <div class="box"></div>
-            <div class="box"></div>
-            <div class="box"></div>
-            <div class="box"></div>
-            <div class="box"></div>
-            <div class="box"></div>
-            <div class="box"></div>
-            
-            
-            
-        </div>
-      
+    <div class="modes" role="group" aria-label="Game mode">
+      <button class="mode-btn is-active" data-mode="ai" aria-pressed="true">vs Computer</button>
+      <button class="mode-btn" data-mode="pvp" aria-pressed="false">2 Players</button>
+    </div>
 
+    <label class="difficulty" id="difficultyWrap">Difficulty
+      <select id="difficulty">
+        <option value="easy">Easy</option>
+        <option value="hard" selected>Unbeatable</option>
+      </select>
+    </label>
 
-    <script src="java.js"></script>
+    <section class="scoreboard" aria-label="Score">
+      <div class="score x"><span>X</span><strong id="scoreX">0</strong></div>
+      <div class="score d"><span>Draw</span><strong id="scoreD">0</strong></div>
+      <div class="score o"><span>O</span><strong id="scoreO">0</strong></div>
+    </section>
+
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+
+    <div class="board" id="board" role="grid" aria-label="Tic-Tac-Toe board"></div>
+
+    <div class="actions">
+      <button id="newRound">New round</button>
+      <button id="resetScore" class="ghost">Reset score</button>
+    </div>
+  </main>
+  <script src="game.js"></script>
 </body>
 </html>

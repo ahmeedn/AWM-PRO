@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Contact the Edit-Now team – questions, feedback and technical support.">
+    <title>Contact Us – Edit-Now</title>
+    <link rel="stylesheet" href="contact.css">
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>Contact Us</h1>
+        <p>We’re here to listen and answer your questions</p>
+    </header>
+
+    <main class="content-wrapper">
+        <section class="contact-form" aria-labelledby="formTitle">
+            <h2 id="formTitle">Send Us a Message</h2>
+            <form id="contactForm" novalidate>
+                <div class="form-group">
+                    <label for="name">Full Name *</label>
+                    <input type="text" id="name" name="name" required autocomplete="name" placeholder="Enter your full name">
+                </div>
+                <div class="form-group">
+                    <label for="email">Email *</label>
+                    <input type="email" id="email" name="email" required autocomplete="email" placeholder="example@email.com">
+                </div>
+                <div class="form-group">
+                    <label for="phone">Phone Number</label>
+                    <input type="tel" id="phone" name="phone" autocomplete="tel" placeholder="+20 123 456 7890">
+                </div>
+                <div class="form-group">
+                    <label for="subject">Subject *</label>
+                    <input type="text" id="subject" name="subject" required placeholder="Subject of your message">
+                </div>
+                <div class="form-group">
+                    <label for="message">Message *</label>
+                    <textarea id="message" name="message" required minlength="10" placeholder="Write your message here..."></textarea>
+                </div>
+                <button type="submit" class="submit-btn">Send message ✉️</button>
+                <p class="form-status" id="formStatus" role="status" aria-live="polite"></p>
+            </form>
+        </section>
+
+        <aside class="contact-info">
+            <div class="info-card">
+                <h3><span class="icon" aria-hidden="true">📞</span>Contact Information</h3>
+                <p>
+                    <strong>Phone:</strong> <a href="tel:+201007948964">+20 100 794 8964</a><br>
+                    <strong>Email:</strong> <a href="mailto:alkoleahmed6@gmail.com">alkoleahmed6@gmail.com</a><br>
+                    <strong>Technical Support:</strong> <a href="https://wa.me/201007948964" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                </p>
+            </div>
+            <div class="info-card">
+                <h3><span class="icon" aria-hidden="true">⏰</span>Working Hours</h3>
+                <p><strong>Every Day</strong> 3:00 AM – 2:00 PM (Cairo time)</p>
+            </div>
+            <div class="info-card">
+                <h3><span class="icon" aria-hidden="true">🌐</span>Follow us</h3>
+                <div class="social-links">
+                    <a href="https://ahmeedn.github.io/AWM/" class="social-btn" title="Portfolio" aria-label="Portfolio" target="_blank" rel="noopener noreferrer"><img src="assets/portfolio-logo.png" alt=""></a>
+                    <a href="https://www.facebook.com/ahmedmahmoud.825580/" class="social-btn" title="Facebook" aria-label="Facebook" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 22v-8.2h2.8l.5-3.3h-3.3V8.4c0-.9.4-1.7 1.8-1.7h1.6V3.8S15.6 3.5 14.3 3.500c-2.7 0-4.4 1.6-4.4 4.500v2.500H7.100v3.300h2.800V22h3.600z"/></svg></a>
+                    <a href="https://www.instagram.com/ahmed_q9k/" class="social-btn" title="Instagram" aria-label="Instagram" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.400C19.4 2 22 4.6 22 7.800v8.400a5.8 5.8 0 0 1-5.8 5.800H7.800C4.6 22 2 19.4 2 16.200V7.800A5.8 5.8 0 0 1 7.8 2zm-.2 2A3.6 3.6 0 0 0 4 7.600v8.800C4 18.4 5.6 20 7.6 20h8.800a3.6 3.6 0 0 0 3.6-3.600V7.600C20 5.6 18.4 4 16.4 4H7.600zm9.650 1.500a1.250 1.250 0 1 1 0 2.5 1.250 1.250 0 0 1 0-2.500zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></a>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <footer>
+        <nav class="nav-links" aria-label="Footer"><a href="index.html">Home</a></nav>
+        <p>Ahmed-AWM © <span id="year">2026</span> All Rights Reserved</p>
+    </footer>
+</div>
+
+<script>
+(() => {
+    const ENDPOINT = 'https://691d0545d58e64bf0d34be18.mockapi.io/msg-E';
+    const form = document.getElementById('contactForm');
+    const statusEl = document.getElementById('formStatus');
+    const btn = form.querySelector('.submit-btn');
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    const show = (msg, ok) => { statusEl.textContent = msg; statusEl.className = 'form-status ' + (ok ? 'ok' : 'err'); };
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!form.checkValidity()) { form.reportValidity(); return; }
+
+        const label = btn.textContent;
+        btn.textContent = 'Sending…';
+        btn.disabled = true;
+        statusEl.textContent = '';
+
+        const data = Object.fromEntries(new FormData(form));
+        data.date = new Date().toISOString();
+
+        try {
+            const res = await fetch(ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            show('✅ Thank you ' + data.name + '! Your message was sent — we’ll reply to ' + data.email + ' soon.', true);
+            form.reset();
+        } catch (err) {
+            console.error(err);
+            show('❌ Sorry, the message could not be sent. Please try again.', false);
+        } finally {
+            btn.textContent = label;
+            btn.disabled = false;
+        }
+    });
+})();
+</script>
+</body>
+</html>

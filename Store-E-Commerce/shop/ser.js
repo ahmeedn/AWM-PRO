@@ -45,9 +45,9 @@ function rendernum(){
 
   let nums = arr.match(/\d+,\d+,?\d+/g);
 
-let cleanNums = nums.map(num => Number(num.replace(/,/g, "")));
+let cleanNums = (nums || []).map(num => Number(num.replace(/,/g, ""))).filter(Number.isFinite);
 
-let result = eval(cleanNums.join("+"));
+let result = cleanNums.reduce((sum, value) => sum + value, 0);
 
 
 done.textContent  = `Total: ${result} EGP`;
