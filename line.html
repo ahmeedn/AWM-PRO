@@ -78,7 +78,7 @@ textarea{width:100%;height:240px;background:var(--bg);color:var(--ink);border:1p
 <div id="segs"><div class="empty">سيظهر النص هنا أثناء التسجيل. اضغط «سجّل» وابدأ الكلام.</div></div>
 <div class="row"><audio id="au" controls></audio></div>
 <div class="row"><label class="c">تفريغ ملف صوتي: <input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.webm,.flac"></label></div>
-<div class="row"><button id="ftx" disabled>ابدأ تفريغ الملف</button></div>
+<div class="row"><button id="ftx" disabled>ابدأ تفريغ الملف</button><button id="fstop" disabled>إيقاف</button><label class="c"><input type="checkbox" id="hear">أسمع الصوت أثناء التفريغ</label></div>
 <div class="st" id="fs"></div>
 <div class="row"><label class="c">السرعة <select id="spd"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
 <input type="text" id="name" placeholder="اسم التسجيل" aria-label="اسم التسجيل">
@@ -93,10 +93,10 @@ textarea{width:100%;height:240px;background:var(--bg);color:var(--ink);border:1p
 <div class="row"><button id="dcopy">نسخ</button><button id="ddl">تنزيل</button><button id="dx">إغلاق</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
-let stream,mr,chunks=[],ctx,an,raf,rc,segs=[],origSegs=[],lastEnd=0,acc=0,t0=0,paused=false,active=false,silentMs=0,curBlob=null,curUrl=null,levels=[];
+let stream,mr,chunks=[],ctx,an,raf,rc,segs=[],origSegs=[],lastEnd=0,acc=0,t0=0,paused=false,active=false,silentMs=0,curBlob=null,curUrl=null,levels=[],grp=0,O={};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let fileMode=false;
-const now=()=>fileMode?$('au').currentTime:(active&&!paused?acc+(performance.now()-t0)/1000:acc);
+const now=()=>fileMode?(fctx?fctx.currentTime-fstart:$('au').currentTime):(active&&!paused?acc+(performance.now()-t0)/1000:acc);
 const fmt=s=>{s=Math.floor(s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 const st=m=>$('st').textContent=m;
 // theme + direction
@@ -116,7 +116,7 @@ async function start(){
  ctx=new AudioContext();const src=ctx.createMediaStreamSource(stream);an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
  chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
  mr.onstop=()=>{curBlob=new Blob(chunks,{type:mr.mimeType});if(curUrl)URL.revokeObjectURL(curUrl);curUrl=URL.createObjectURL(curBlob);$('au').src=curUrl;$('save').disabled=false};
- mr.start(1000);segs=[];origSegs=[];lastEnd=0;acc=0;t0=performance.now();active=true;paused=false;levels=[];silentMs=0;
+ mr.start(1000);grp++;lastEnd=0;acc=0;t0=performance.now();active=true;paused=false;levels=[];silentMs=0;
  $('rec').textContent='إيقاف';$('rec').classList.add('on');$('pause').disabled=false;$('discard').disabled=false;$('save').disabled=true;
  st('جارٍ التسجيل');render();if(!useDict)listen();loop();
 }
@@ -124,7 +124,7 @@ function stop(){
  active=false;paused=false;acc=0;dict&&dict.active()&&dict.stop();mr&&mr.state!=='inactive'&&mr.stop();try{rc&&rc.stop()}catch(e){}rc=null;
  stream&&stream.getTracks().forEach(t=>t.stop());ctx&&ctx.close();cancelAnimationFrame(raf);
  $('rec').textContent='سجّل';$('rec').classList.remove('on');$('pause').disabled=true;$('warn').style.display='none';$('lvl').style.width=0;
- st('تم الإيقاف. يمكنك المراجعة والحفظ.');origSegs=JSON.parse(JSON.stringify(segs));
+ st('تم الإيقاف. النص محفوظ أمامك ويمكنك تعديله أو متابعة التسجيل.');
 }
 $('rec').onclick=()=>active?stop():start();
 $('pause').onclick=()=>{
@@ -132,7 +132,7 @@ $('pause').onclick=()=>{
  if(!paused){acc=now();paused=true;mr.pause();dict&&dict.active()&&dict.stop();try{rc&&rc.stop()}catch(e){}$('pause').textContent='استكمال';st('متوقف مؤقتاً')}
  else{paused=false;t0=performance.now();mr.resume();if(!dictBegin())listen();$('pause').textContent='إيقاف مؤقت';st('جارٍ التسجيل')}
 };
-$('discard').onclick=()=>{if(active)stop();segs=[];origSegs=[];chunks=[];curBlob=null;$('au').removeAttribute('src');$('save').disabled=true;$('time').textContent='00:00';render();st('تم حذف التسجيل')};
+$('discard').onclick=()=>{if(segs.length&&!confirm('حذف التسجيل والنص نهائياً؟'))return;if(active)stop();segs=[];origSegs=[];chunks=[];curBlob=null;$('au').removeAttribute('src');$('save').disabled=true;$('time').textContent='00:00';render();st('تم حذف التسجيل')};
 function loop(){
  const b=new Uint8Array(an.fftSize);an.getByteTimeDomainData(b);let s=0;for(const v of b){const x=(v-128)/128;s+=x*x}
  const rms=Math.sqrt(s/b.length);levels.push(rms);if(levels.length>150)levels.shift();
@@ -171,43 +171,65 @@ function listen(){
  rc.onend=()=>{if(active&&!paused)try{rc.start()}catch(e){}};
  try{rc.start()}catch(e){}
 }
-// audio file transcription: plays the file and transcribes it as it plays
-let fr=null;
-$('file').onchange=ev=>{
+// audio file transcription
+let fctx=null,fsrc,fdest,fbuf=null,fstart=0,fr=null,fTrack=null,fti=null;
+const chromeV=+((navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]);
+const trackOK=!!SR&&chromeV>=139;
+$('file').onchange=async ev=>{
  const f=ev.target.files[0];if(!f)return;
- if(active)stop();
+ if(active)stop();fileStop();
  const a=$('au');if(curUrl)URL.revokeObjectURL(curUrl);
  curUrl=URL.createObjectURL(f);curBlob=f;a.src=curUrl;$('name').value=f.name.replace(/\.[^.]+$/,'');
- segs=[];origSegs=[];lastEnd=0;render();$('ftx').disabled=false;
- $('fs').textContent=(dict&&dictOK)?'اضغط «ابدأ تفريغ الملف». سيُشغَّل الصوت ويلتقطه الميكروفون، فارفع صوت المكبّر وابقَ في مكان هادئ دون سماعات.':'اضغط «ابدأ تفريغ الملف».';
+ grp++;lastEnd=0;fbuf=null;render();$('fs').textContent='جارٍ قراءة الملف…';
+ try{const ac=new AudioContext();fbuf=await ac.decodeAudioData(await f.arrayBuffer());ac.close();
+  $('ftx').disabled=false;$('fs').textContent='مدة الملف '+fmt(fbuf.duration)+'. اضغط «ابدأ تفريغ الملف».'}
+ catch(e){$('fs').textContent='تعذر قراءة الملف. جرّب MP3 أو WAV.'}
  ev.target.value='';
 };
+function fileStop(){
+ clearInterval(fti);try{fsrc&&fsrc.stop()}catch(e){}if(fctx){try{fctx.close()}catch(e){}fctx=null}
+ fileMode=false;dict&&dict.active()&&dict.stop();try{fr&&fr.stop()}catch(e){}fr=null;$('au').pause();
+ $('ftx').disabled=!fbuf;$('fstop').disabled=true;
+}
 function fileDone(){
- fileMode=false;dict&&dict.active()&&dict.stop();try{fr&&fr.stop()}catch(e){}fr=null;
- origSegs=JSON.parse(JSON.stringify(segs));$('save').disabled=false;$('ftx').disabled=false;
+ fileStop();$('save').disabled=false;
  $('fs').textContent=segs.length?'اكتمل التفريغ. راجع النص ثم احفظه.':'لم يُكتشف كلام في الملف.';render();
 }
+$('fstop').onclick=fileDone;
 $('ftx').onclick=()=>{
- const a=$('au');if(!curBlob)return;
- segs=[];origSegs=[];lastEnd=0;render();fileMode=true;a.currentTime=0;a.onended=fileDone;$('ftx').disabled=true;
- if(dictBegin()){a.volume=1;a.play().catch(()=>{});$('fs').textContent='يجري التفريغ أثناء التشغيل. لا تُوقف الصوت.';return}
- if(!SR){fileMode=false;$('ftx').disabled=false;$('fs').textContent='لا يتوفر تفريغ في هذا المتصفح. استخدم Chrome أو Edge.';return}
- a.play().then(()=>{
-  const ms=a.captureStream?a.captureStream():null;const track=ms&&ms.getAudioTracks()[0];
-  if(!track)throw 0;
+ if(!fbuf)return;
+ grp++;lastEnd=0;render();fileMode=true;$('ftx').disabled=true;$('fstop').disabled=false;
+ if(trackOK){
+  // الملف يُرسل إلى التفريغ داخلياً دون ميكروفون، فلا يتأثر بالصدى أو الضوضاء
+  fctx=new AudioContext();fdest=fctx.createMediaStreamDestination();
+  fsrc=fctx.createBufferSource();fsrc.buffer=fbuf;fsrc.connect(fdest);
+  if($('hear').checked)fsrc.connect(fctx.destination);
+  fTrack=fdest.stream.getAudioTracks()[0];
+  fsrc.onended=()=>setTimeout(()=>fileMode&&fileDone(),3000);
   const r=fr=new SR();r.lang=$('tl').value;r.continuous=true;r.interimResults=true;
+  r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const e2=now();segs.push({s:lastEnd,e:e2,t:x[0].transcript.trim()});lastEnd=e2}else it+=x[0].transcript}render(it)};
+  r.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')$('fs').textContent='خطأ في التفريغ: '+e.error};
+  r.onend=()=>{if(fileMode)try{r.start(fTrack)}catch(e){}};
+  try{fstart=fctx.currentTime;r.start(fTrack);fsrc.start()}catch(e){fileStop();$('fs').textContent='تعذر بدء التفريغ: '+e.message;return}
+  fti=setInterval(()=>$('fs').textContent='يجري التفريغ… '+fmt(now())+' / '+fmt(fbuf.duration),500);
+  return;
+ }
+ // متصفح لا يقبل ملفاً مباشرة: تشغيل عبر المكبّر والتقاطه بالميكروفون
+ const a=$('au');a.currentTime=0;a.volume=1;a.onended=()=>setTimeout(()=>fileMode&&fileDone(),2000);
+ const ok=dictBegin()||(SR&&(()=>{const r=fr=new SR();r.lang=$('tl').value;r.continuous=true;r.interimResults=true;
   r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const e2=a.currentTime;segs.push({s:lastEnd,e:e2,t:x[0].transcript.trim()});lastEnd=e2}else it+=x[0].transcript}render(it)};
-  r.onend=()=>{if(fileMode&&!a.ended&&!a.paused)try{r.start(track)}catch(e){}};
-  r.start(track);$('fs').textContent='يجري التفريغ أثناء التشغيل.';
- }).catch(()=>{fileMode=false;a.pause();$('ftx').disabled=false;$('fs').textContent='تعذر تفريغ الملف في هذا المتصفح.'});
+  r.onend=()=>{if(fileMode&&!a.ended)try{r.start()}catch(e){}};r.start();return true})());
+ if(!ok){fileStop();$('fs').textContent='لا يتوفر تفريغ في هذا المتصفح. استخدم Chrome أو Edge.';return}
+ a.play().catch(()=>{});
+ $('fs').textContent='متصفحك لا يقبل التفريغ الصامت للملفات، فيُشغَّل الصوت ويلتقطه الميكروفون. ارفع صوت المكبّر وابتعد عن السماعات. للدقة الأعلى استخدم Chrome 139 أو أحدث.';
 };
 // editor
 function render(interim){
  const q=$('q').value.trim();const box=$('segs');
  if(!segs.length&&!interim){box.innerHTML='<div class="empty">سيظهر النص هنا أثناء التسجيل. اضغط «سجّل» وابدأ الكلام.</div>';return}
  box.innerHTML='';
- segs.forEach((s,i)=>{const d=document.createElement('div');d.className='seg';d.id='s'+i;
-  const b=document.createElement('button');b.className='t';b.textContent=fmt(s.s);b.onclick=()=>{$('au').currentTime=s.s;$('au').play()};
+ segs.forEach((s,i)=>{if(s.o===undefined)s.o=s.t;if(s.g===undefined)s.g=grp;const d=document.createElement('div');d.className='seg';d.id='s'+i;
+  const b=document.createElement('button');b.className='t';b.textContent=fmt(s.s);b.disabled=s.g!==grp;b.onclick=()=>{$('au').currentTime=s.s;$('au').play()};
   const x=document.createElement('div');x.className='x';x.contentEditable=true;x.textContent=s.t;x.oninput=()=>s.t=x.textContent;
   if(q&&s.t.includes(q))d.style.outline='1px solid var(--acc)';
   d.append(b,x);box.append(d)});
@@ -215,15 +237,16 @@ function render(interim){
  box.scrollTop=box.scrollHeight;
 }
 $('q').oninput=()=>render();
-$('au').ontimeupdate=()=>{const t=$('au').currentTime;segs.forEach((s,i)=>{const el=$('s'+i);el&&el.classList.toggle('cur',t>=s.s&&t<s.e+.4)})};
+$('au').ontimeupdate=()=>{const t=$('au').currentTime;segs.forEach((s,i)=>{const el=$('s'+i);el&&el.classList.toggle('cur',s.g===grp&&t>=s.s&&t<s.e+.4)})};
 $('spd').onchange=()=>$('au').playbackRate=+$('spd').value;
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(segs.map(s=>s.t).join('\n'));st('تم النسخ')}catch(e){show('txt')}};
-$('orig').onclick=()=>{if(origSegs.length){segs=JSON.parse(JSON.stringify(origSegs));render();st('تمت استعادة النص الأصلي')}};
+$('orig').onclick=()=>{if(segs.length&&confirm('استعادة النص الأصلي قبل تعديلاتك؟')){segs.forEach(x=>{if(x.o!==undefined)x.t=x.o});render();st('تمت استعادة النص الأصلي')}};
 // export
 const ts=(s,c)=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=Math.floor(s%60),ms=Math.floor(s%1*1000);const p=(n,l=2)=>String(n).padStart(l,'0');return `${p(h)}:${p(m)}:${p(x)}${c}${p(ms,3)}`};
-const build={txt:()=>segs.map(s=>s.t).join('\n\n'),srt:()=>segs.map((s,i)=>`${i+1}\n${ts(s.s,',')} --> ${ts(s.e,',')}\n${s.t}\n`).join('\n'),vtt:()=>'WEBVTT\n\n'+segs.map(s=>`${ts(s.s,'.')} --> ${ts(s.e,'.')}\n${s.t}\n`).join('\n')};
+const build={txt:()=>segs.map(s=>s.t).join('\n\n'),srt:()=>segs.map((s,i)=>`${i+1}\n${ts(s.s+(O[s.g]||0),',')} --> ${ts(s.e+(O[s.g]||0),',')}\n${s.t}\n`).join('\n'),vtt:()=>'WEBVTT\n\n'+segs.map(s=>`${ts(s.s+(O[s.g]||0),'.')} --> ${ts(s.e+(O[s.g]||0),'.')}\n${s.t}\n`).join('\n')};
 let curF='txt';
-function show(f){curF=f;$('dt').textContent=f.toUpperCase();$('dta').value=build[f]();$('dlg').showModal()}
+function offs(){const mx={};segs.forEach(x=>mx[x.g]=Math.max(mx[x.g]||0,x.e));let c=0;const o={};Object.keys(mx).map(Number).sort((a,b)=>a-b).forEach(g=>{o[g]=c;c+=mx[g]});return o}
+function show(f){O=offs();curF=f;$('dt').textContent=f.toUpperCase();$('dta').value=build[f]();$('dlg').showModal()}
 document.querySelectorAll('.ex').forEach(b=>b.onclick=()=>segs.length?show(b.dataset.f):st('لا يوجد نص للتصدير'));
 $('dcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('dta').value)}catch(e){$('dta').select()}};
 $('ddl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('dta').value],{type:'text/plain'}));a.download=($('name').value||'satr')+'.'+curF;a.click()};
@@ -237,7 +260,7 @@ async function lib(){
   all.forEach(r=>{const d=document.createElement('div');d.className='lib';
    d.innerHTML=`<b></b><span class="st">${fmt(r.dur)} · ${new Date(r.date).toLocaleDateString()}</span>`;d.firstChild.textContent=r.name;
    const mk=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;d.append(b)};
-   mk('فتح',()=>{segs=r.segs;origSegs=JSON.parse(JSON.stringify(segs));curBlob=r.blob;if(curUrl)URL.revokeObjectURL(curUrl);curUrl=URL.createObjectURL(r.blob);$('au').src=curUrl;$('name').value=r.name;$('save').dataset.id=r.id;$('save').disabled=false;render();scrollTo(0,0)});
+   mk('فتح',()=>{if(segs.length&&!confirm('سيُستبدل النص الحالي بالمحفوظ. هل حفظته؟'))return;segs=r.segs;grp=Math.max(0,...segs.map(x=>x.g||0));curBlob=r.blob;if(curUrl)URL.revokeObjectURL(curUrl);curUrl=URL.createObjectURL(r.blob);$('au').src=curUrl;$('name').value=r.name;$('save').dataset.id=r.id;$('save').disabled=false;render();scrollTo(0,0)});
    mk('إعادة تسمية',async()=>{const n=prompt('الاسم الجديد',r.name);if(n){r.name=n;await tx('readwrite',s=>s.put(r));lib()}});
    mk('حذف',async()=>{if(confirm('حذف نهائي؟')){await tx('readwrite',s=>s.delete(r.id));lib()}});
    $('lib').append(d)});
