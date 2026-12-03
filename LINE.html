@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سطر – من الصوت إلى نص</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--ink:#16202e;--mute:#667085;--line:#d9dee7;--acc:#2a5bd7;--rec:#e5383b;--ok:#1f9d6b;--hl:#fff3c4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1520;--panel:#171f2e;--ink:#e8edf6;--mute:#93a0b5;--line:#2a3548;--acc:#7da2ff;--hl:#3a3414;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1520;--panel:#171f2e;--ink:#e8edf6;--mute:#93a0b5;--line:#2a3548;--acc:#7da2ff;--hl:#3a3414;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.7 'Readex Pro',system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{margin:0;font-size:22px;font-weight:600;flex:1}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px}
+button:hover{border-color:var(--acc)}button:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:16px;padding:16px;max-width:1200px;margin:auto}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+h2{font-size:16px;margin:0 0 10px;font-weight:600}
+#wave{width:100%;height:90px;display:block;background:var(--bg);border-radius:8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+#rec{width:84px;height:84px;border-radius:50%;background:var(--rec);border:0;color:#fff;font-weight:600;margin:0 auto;display:block}
+#rec.on{border-radius:20px}
+#time{font-size:30px;font-weight:300;font-variant-numeric:tabular-nums;text-align:center}
+.meter{height:6px;background:var(--bg);border-radius:3px;overflow:hidden}#lvl{height:100%;width:0;background:var(--ok)}
+.warn{background:var(--hl);padding:8px 10px;border-radius:8px;font-size:14px;display:none}
+.st{font-size:13px;color:var(--mute);text-align:center}
+label.c{font-size:14px;display:flex;gap:6px;align-items:center}
+select,input[type=text]{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:100%}
+#segs{min-height:220px;max-height:420px;overflow:auto}
+.seg{display:flex;gap:10px;padding:6px 8px;border-radius:8px}
+.seg.cur{background:var(--hl)}
+.seg .t{font-size:12px;color:var(--acc);border:0;background:none;padding:2px;min-width:48px;direction:ltr}
+.seg .x{flex:1;outline:0}
+.interim{color:var(--acc);padding:6px 8px;font-size:18px;border-inline-start:3px solid var(--acc)}
+audio{width:100%}
+.lib{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.lib b{flex:1;font-weight:400}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(560px,92vw)}
+textarea{width:100%;height:240px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;direction:ltr;font:13px monospace}
+.empty{color:var(--mute);padding:20px 0;text-align:center}
+</style>
+</head>
+<body>
+<header>
+<h1>سطر</h1>
+<button id="lang" aria-label="اللغة">EN</button>
+<button id="theme" aria-label="الوضع">◐</button>
+</header>
+<main>
+<section aria-label="التسجيل">
+<h2 data-i="rec">التسجيل</h2>
+<canvas id="wave" width="600" height="90"></canvas>
+<div id="time">00:00</div>
+<div class="meter"><div id="lvl"></div></div>
+<div class="st" id="st">الميكروفون غير مفعّل</div>
+<div class="warn" id="warn">لا يصل صوت من الميكروفون. تأكد من الجهاز المختار ومن عدم كتمه.</div>
+<div class="row" style="justify-content:center"><button id="rec" aria-label="ابدأ التسجيل">سجّل</button></div>
+<div class="row" style="justify-content:center">
+<button id="pause" disabled>إيقاف مؤقت</button><button id="discard" disabled>حذف</button>
+</div>
+<div class="row"><select id="dev" aria-label="الميكروفون"></select></div>
+<div class="row"><select id="tl" aria-label="لغة التفريغ">
+<option value="ar-EG">العربية – مصر</option><option value="ar-SA">العربية الفصحى</option><option value="en-US">English</option></select></div>
+<div class="row">
+<label class="c"><input type="checkbox" id="ec" checked>إلغاء الصدى</label>
+<label class="c"><input type="checkbox" id="ns" checked>تقليل الضوضاء</label>
+<label class="c"><input type="checkbox" id="ag" checked>ضبط مستوى الصوت</label>
+</div>
+<div class="st" id="sr"></div>
+</section>
+<section aria-label="النص">
+<h2>النص</h2>
+<div class="row"><input type="text" id="q" placeholder="ابحث في النص" aria-label="بحث"><button id="copy">نسخ الكل</button><button id="orig">النص الأصلي</button></div>
+<div id="segs"><div class="empty">سيظهر النص هنا أثناء التسجيل. اضغط «سجّل» وابدأ الكلام.</div></div>
+<div class="row"><audio id="au" controls></audio></div>
+<div class="row"><label class="c">تفريغ ملف صوتي: <input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.webm,.flac"></label></div>
+<div class="row"><button id="ftx" disabled>ابدأ تفريغ الملف</button></div>
+<div class="st" id="fs"></div>
+<div class="row"><label class="c">السرعة <select id="spd"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+<input type="text" id="name" placeholder="اسم التسجيل" aria-label="اسم التسجيل">
+<button id="save" disabled>حفظ</button>
+<button class="ex" data-f="txt">TXT</button><button class="ex" data-f="srt">SRT</button><button class="ex" data-f="vtt">VTT</button></div>
+</section>
+<section aria-label="التسجيلات" style="grid-column:1/-1">
+<h2>تسجيلاتي</h2><div id="lib"><div class="empty">لا توجد تسجيلات محفوظة بعد.</div></div>
+</section>
+</main>
+<dialog id="dlg"><h2 id="dt"></h2><textarea id="dta" readonly></textarea>
+<div class="row"><button id="dcopy">نسخ</button><button id="ddl">تنزيل</button><button id="dx">إغلاق</button></div></dialog>
+<script>
+const $=id=>document.getElementById(id);
+let stream,mr,chunks=[],ctx,an,raf,rc,segs=[],origSegs=[],lastEnd=0,acc=0,t0=0,paused=false,active=false,silentMs=0,curBlob=null,curUrl=null,levels=[];
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let fileMode=false;
+const now=()=>fileMode?$('au').currentTime:(active&&!paused?acc+(performance.now()-t0)/1000:acc);
+const fmt=s=>{s=Math.floor(s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const st=m=>$('st').textContent=m;
+// theme + direction
+$('theme').onclick=()=>{const r=document.documentElement;const d=getComputedStyle(r).colorScheme==='dark';r.dataset.theme=d?'light':'dark'};
+$('lang').onclick=()=>{const r=document.documentElement;const ar=r.dir==='rtl';r.dir=ar?'ltr':'rtl';r.lang=ar?'en':'ar';$('lang').textContent=ar?'ع':'EN'};
+if(!SR)$('sr').textContent='متصفحك لا يدعم التفريغ المباشر. استخدم Chrome أو Edge. التسجيل يعمل مع ذلك.';
+// devices
+async function devs(){try{const l=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');$('dev').innerHTML=l.map((d,i)=>`<option value="${d.deviceId}">${d.label||'ميكروفون '+(i+1)}</option>`).join('')}catch(e){}}
+devs();
+// recording
+async function start(){
+ const useDict=dictBegin();
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:$('dev').value?{exact:$('dev').value}:undefined,echoCancellation:$('ec').checked,noiseSuppression:$('ns').checked,autoGainControl:$('ag').checked}});
+ }catch(e){st(e.name==='NotAllowedError'?'تم رفض إذن الميكروفون. فعّله من إعدادات المتصفح.':'تعذر فتح الميكروفون: '+e.message);return}
+ devs();
+ ctx=new AudioContext();const src=ctx.createMediaStreamSource(stream);an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
+ chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+ mr.onstop=()=>{curBlob=new Blob(chunks,{type:mr.mimeType});if(curUrl)URL.revokeObjectURL(curUrl);curUrl=URL.createObjectURL(curBlob);$('au').src=curUrl;$('save').disabled=false};
+ mr.start(1000);segs=[];origSegs=[];lastEnd=0;acc=0;t0=performance.now();active=true;paused=false;levels=[];silentMs=0;
+ $('rec').textContent='إيقاف';$('rec').classList.add('on');$('pause').disabled=false;$('discard').disabled=false;$('save').disabled=true;
+ st('جارٍ التسجيل');render();if(!useDict)listen();loop();
+}
+function stop(){
+ active=false;paused=false;acc=0;dict&&dict.active()&&dict.stop();mr&&mr.state!=='inactive'&&mr.stop();try{rc&&rc.stop()}catch(e){}rc=null;
+ stream&&stream.getTracks().forEach(t=>t.stop());ctx&&ctx.close();cancelAnimationFrame(raf);
+ $('rec').textContent='سجّل';$('rec').classList.remove('on');$('pause').disabled=true;$('warn').style.display='none';$('lvl').style.width=0;
+ st('تم الإيقاف. يمكنك المراجعة والحفظ.');origSegs=JSON.parse(JSON.stringify(segs));
+}
+$('rec').onclick=()=>active?stop():start();
+$('pause').onclick=()=>{
+ if(!active)return;
+ if(!paused){acc=now();paused=true;mr.pause();dict&&dict.active()&&dict.stop();try{rc&&rc.stop()}catch(e){}$('pause').textContent='استكمال';st('متوقف مؤقتاً')}
+ else{paused=false;t0=performance.now();mr.resume();if(!dictBegin())listen();$('pause').textContent='إيقاف مؤقت';st('جارٍ التسجيل')}
+};
+$('discard').onclick=()=>{if(active)stop();segs=[];origSegs=[];chunks=[];curBlob=null;$('au').removeAttribute('src');$('save').disabled=true;$('time').textContent='00:00';render();st('تم حذف التسجيل')};
+function loop(){
+ const b=new Uint8Array(an.fftSize);an.getByteTimeDomainData(b);let s=0;for(const v of b){const x=(v-128)/128;s+=x*x}
+ const rms=Math.sqrt(s/b.length);levels.push(rms);if(levels.length>150)levels.shift();
+ $('lvl').style.width=Math.min(100,rms*300)+'%';$('lvl').style.background=rms>.6?'var(--rec)':'var(--ok)';
+ $('time').textContent=fmt(now());
+ if(!paused){silentMs=rms<.008?silentMs+16:0;$('warn').style.display=silentMs>4000?'block':'none'}
+ const c=$('wave'),g=c.getContext('2d'),w=c.width,h=c.height;g.clearRect(0,0,w,h);
+ g.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--acc');
+ levels.forEach((l,i)=>{const bh=Math.max(2,l*h*2.2);g.fillRect(w-(levels.length-i)*4,(h-bh)/2,3,bh)});
+ raf=requestAnimationFrame(loop);
+}
+// Anthropic speech-to-text (same service as Claude chat dictation), when the viewer allows it
+let dict=null,dictOK=true,dictOffs=[];
+try{window.claude&&claude.use('dictation').then(d=>{dict=d}).catch(()=>{})}catch(e){}
+function dictBegin(){
+ if(!dict||!dictOK)return false;
+ dictOffs.forEach(f=>f());dictOffs=[];
+ dictOffs.push(
+  dict.onPartial(e=>render(e.text)),
+  dict.onFinal(e=>{const t=e.text.trim();if(!t)return;const e2=now();segs.push({s:lastEnd,e:e2,t});lastEnd=e2;render('')}),
+  dict.onState(e=>{if(e.state==='idle'&&e.reason==='viewer_stopped')$('sr').textContent='أوقفتَ الاستماع. التسجيل مستمر لكن بلا تفريغ.'}));
+ dict.start({language:$('tl').value.slice(0,2)}).then(()=>{$('sr').textContent='يستمع الآن بخدمة Anthropic. تكلّم وسيظهر النص فوراً.'})
+ .catch(e=>{if(e&&e.code==='unavailable')dictOK=false;
+  if(active&&!paused&&e&&e.code!=='stopped'){$('sr').textContent='تعذر تفريغ Anthropic، يعمل تفريغ المتصفح بدلاً منه.';listen()}
+  else if(fileMode&&e&&e.code!=='stopped')$('fs').textContent='تعذر بدء التفريغ: '+(e.message||e.code)});
+ return true;
+}
+// live transcription
+function listen(){
+ if(!SR)return;rc=new SR();rc.lang=$('tl').value;rc.continuous=true;rc.interimResults=true;
+ rc.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];
+  if(r.isFinal){const e2=now();segs.push({s:lastEnd,e:e2,t:r[0].transcript.trim()});lastEnd=e2;}else it+=r[0].transcript}
+  render(it)};
+ rc.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')$('sr').textContent='المتصفح منع التفريغ. افتح الصفحة في تبويب مستقل واسمح بالميكروفون.';else if(e.error==='network')$('sr').textContent='انقطع الاتصال بخدمة التفريغ. سيستمر التسجيل الصوتي.';else if(e.error!=='no-speech'&&e.error!=='aborted')$('sr').textContent='خطأ في التفريغ: '+e.error};
+ rc.onstart=()=>$('sr').textContent='يستمع الآن… ابدأ الكلام وسيظهر النص فوراً';
+ rc.onend=()=>{if(active&&!paused)try{rc.start()}catch(e){}};
+ try{rc.start()}catch(e){}
+}
+// audio file transcription: plays the file and transcribes it as it plays
+let fr=null;
+$('file').onchange=ev=>{
+ const f=ev.target.files[0];if(!f)return;
+ if(active)stop();
+ const a=$('au');if(curUrl)URL.revokeObjectURL(curUrl);
+ curUrl=URL.createObjectURL(f);curBlob=f;a.src=curUrl;$('name').value=f.name.replace(/\.[^.]+$/,'');
+ segs=[];origSegs=[];lastEnd=0;render();$('ftx').disabled=false;
+ $('fs').textContent=(dict&&dictOK)?'اضغط «ابدأ تفريغ الملف». سيُشغَّل الصوت ويلتقطه الميكروفون، فارفع صوت المكبّر وابقَ في مكان هادئ دون سماعات.':'اضغط «ابدأ تفريغ الملف».';
+ ev.target.value='';
+};
+function fileDone(){
+ fileMode=false;dict&&dict.active()&&dict.stop();try{fr&&fr.stop()}catch(e){}fr=null;
+ origSegs=JSON.parse(JSON.stringify(segs));$('save').disabled=false;$('ftx').disabled=false;
+ $('fs').textContent=segs.length?'اكتمل التفريغ. راجع النص ثم احفظه.':'لم يُكتشف كلام في الملف.';render();
+}
+$('ftx').onclick=()=>{
+ const a=$('au');if(!curBlob)return;
+ segs=[];origSegs=[];lastEnd=0;render();fileMode=true;a.currentTime=0;a.onended=fileDone;$('ftx').disabled=true;
+ if(dictBegin()){a.volume=1;a.play().catch(()=>{});$('fs').textContent='يجري التفريغ أثناء التشغيل. لا تُوقف الصوت.';return}
+ if(!SR){fileMode=false;$('ftx').disabled=false;$('fs').textContent='لا يتوفر تفريغ في هذا المتصفح. استخدم Chrome أو Edge.';return}
+ a.play().then(()=>{
+  const ms=a.captureStream?a.captureStream():null;const track=ms&&ms.getAudioTracks()[0];
+  if(!track)throw 0;
+  const r=fr=new SR();r.lang=$('tl').value;r.continuous=true;r.interimResults=true;
+  r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const e2=a.currentTime;segs.push({s:lastEnd,e:e2,t:x[0].transcript.trim()});lastEnd=e2}else it+=x[0].transcript}render(it)};
+  r.onend=()=>{if(fileMode&&!a.ended&&!a.paused)try{r.start(track)}catch(e){}};
+  r.start(track);$('fs').textContent='يجري التفريغ أثناء التشغيل.';
+ }).catch(()=>{fileMode=false;a.pause();$('ftx').disabled=false;$('fs').textContent='تعذر تفريغ الملف في هذا المتصفح.'});
+};
+// editor
+function render(interim){
+ const q=$('q').value.trim();const box=$('segs');
+ if(!segs.length&&!interim){box.innerHTML='<div class="empty">سيظهر النص هنا أثناء التسجيل. اضغط «سجّل» وابدأ الكلام.</div>';return}
+ box.innerHTML='';
+ segs.forEach((s,i)=>{const d=document.createElement('div');d.className='seg';d.id='s'+i;
+  const b=document.createElement('button');b.className='t';b.textContent=fmt(s.s);b.onclick=()=>{$('au').currentTime=s.s;$('au').play()};
+  const x=document.createElement('div');x.className='x';x.contentEditable=true;x.textContent=s.t;x.oninput=()=>s.t=x.textContent;
+  if(q&&s.t.includes(q))d.style.outline='1px solid var(--acc)';
+  d.append(b,x);box.append(d)});
+ if(interim){const d=document.createElement('div');d.className='interim';d.textContent=interim;box.append(d)}
+ box.scrollTop=box.scrollHeight;
+}
+$('q').oninput=()=>render();
+$('au').ontimeupdate=()=>{const t=$('au').currentTime;segs.forEach((s,i)=>{const el=$('s'+i);el&&el.classList.toggle('cur',t>=s.s&&t<s.e+.4)})};
+$('spd').onchange=()=>$('au').playbackRate=+$('spd').value;
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(segs.map(s=>s.t).join('\n'));st('تم النسخ')}catch(e){show('txt')}};
+$('orig').onclick=()=>{if(origSegs.length){segs=JSON.parse(JSON.stringify(origSegs));render();st('تمت استعادة النص الأصلي')}};
+// export
+const ts=(s,c)=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=Math.floor(s%60),ms=Math.floor(s%1*1000);const p=(n,l=2)=>String(n).padStart(l,'0');return `${p(h)}:${p(m)}:${p(x)}${c}${p(ms,3)}`};
+const build={txt:()=>segs.map(s=>s.t).join('\n\n'),srt:()=>segs.map((s,i)=>`${i+1}\n${ts(s.s,',')} --> ${ts(s.e,',')}\n${s.t}\n`).join('\n'),vtt:()=>'WEBVTT\n\n'+segs.map(s=>`${ts(s.s,'.')} --> ${ts(s.e,'.')}\n${s.t}\n`).join('\n')};
+let curF='txt';
+function show(f){curF=f;$('dt').textContent=f.toUpperCase();$('dta').value=build[f]();$('dlg').showModal()}
+document.querySelectorAll('.ex').forEach(b=>b.onclick=()=>segs.length?show(b.dataset.f):st('لا يوجد نص للتصدير'));
+$('dcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('dta').value)}catch(e){$('dta').select()}};
+$('ddl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('dta').value],{type:'text/plain'}));a.download=($('name').value||'satr')+'.'+curF;a.click()};
+$('dx').onclick=()=>$('dlg').close();
+// library (IndexedDB)
+let db;const open=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('satr',1);r.onupgradeneeded=()=>r.result.createObjectStore('rec',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+const tx=(m,fn)=>new Promise((res,rej)=>{const t=db.transaction('rec',m);const r=fn(t.objectStore('rec'));t.oncomplete=()=>res(r.result);t.onerror=()=>rej(t.error)});
+async function lib(){
+ try{db=db||await open();const all=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.date-a.date);
+  $('lib').innerHTML=all.length?'':'<div class="empty">لا توجد تسجيلات محفوظة بعد.</div>';
+  all.forEach(r=>{const d=document.createElement('div');d.className='lib';
+   d.innerHTML=`<b></b><span class="st">${fmt(r.dur)} · ${new Date(r.date).toLocaleDateString()}</span>`;d.firstChild.textContent=r.name;
+   const mk=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;d.append(b)};
+   mk('فتح',()=>{segs=r.segs;origSegs=JSON.parse(JSON.stringify(segs));curBlob=r.blob;if(curUrl)URL.revokeObjectURL(curUrl);curUrl=URL.createObjectURL(r.blob);$('au').src=curUrl;$('name').value=r.name;$('save').dataset.id=r.id;$('save').disabled=false;render();scrollTo(0,0)});
+   mk('إعادة تسمية',async()=>{const n=prompt('الاسم الجديد',r.name);if(n){r.name=n;await tx('readwrite',s=>s.put(r));lib()}});
+   mk('حذف',async()=>{if(confirm('حذف نهائي؟')){await tx('readwrite',s=>s.delete(r.id));lib()}});
+   $('lib').append(d)});
+ }catch(e){$('lib').innerHTML='<div class="empty">التخزين المحلي غير متاح في هذا المتصفح.</div>'}
+}
+$('save').onclick=async()=>{
+ if(!curBlob)return;const id=$('save').dataset.id||('r'+Date.now());
+ try{db=db||await open();await tx('readwrite',s=>s.put({id,name:$('name').value||'تسجيل '+new Date().toLocaleString(),date:Date.now(),dur:segs.length?segs[segs.length-1].e:($('au').duration||0),blob:curBlob,segs}));delete $('save').dataset.id;st('تم الحفظ');lib()}
+ catch(e){st('تعذر الحفظ: '+e.message)}
+};
+window.addEventListener('beforeunload',e=>{if(active){e.preventDefault()}});
+lib();
+</script>
+</body>
+</html>
