@@ -69,7 +69,7 @@
     <div class="main">
     <div id="message" style="display:none; padding:10px; border-radius:6px; text-align:center;"></div>
     <input class="name" type="text" placeholder="name">
-    <input class="pass" type="text" placeholder="password">
+    <input class="pass" type="password" placeholder="password">
     <button class="btn">log in</button>
 </div>
 
@@ -83,11 +83,15 @@ let messageDiv = document.getElementById("message");
 
 
 
-       let acont = sessionStorage.getItem("acont");
-if(acont){
-let opjdata = JSON.parse(acont)
-name.value = opjdata.name
-pass.value = opjdata.pas
+let acont = sessionStorage.getItem("acont");
+if (acont) {
+    try {
+        let opjdata = JSON.parse(acont);
+        name.value = opjdata.name || "";
+        pass.value = opjdata.pas || "";
+    } catch (e) {
+        sessionStorage.removeItem("acont");
+    }
 }
 
 
@@ -105,36 +109,39 @@ function showMessage(text, type="error") {
     }, 3000);
 }
 
-btn.onclick = function(){
+function doLogin() {
+    const trimmedName = name.value.trim();
+    if (!trimmedName || !pass.value) {
+        showMessage("Please enter your name and password.", "error");
+        return;
+    }
     fetch("https://asss.pythonanywhere.com/log", {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
         },
-        body: JSON.stringify({"name":name.value,"password":pass.value})
+        body: JSON.stringify({"name": trimmedName, "password": pass.value})
     })
-    .then(res => res.json())
-    .then(data => {
-        console.log(data);
-        if(data.error){
-            showMessage(data.error, "error");
-        } else {
-            showMessage(data.message || "Logged in successfully!", "success");
-            sessionStorage.removeItem("acont")
-            localStorage.setItem("name",JSON.stringify(name.value))
-            
-                          localStorage.setItem("token", JSON.stringify(data));
-
-
-            
-            window.location.href ='./dashboard.html'
+    .then(async res => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.error || !data.token) {
+            showMessage(data.error || "Login failed. Please check your credentials.", "error");
+            return;
         }
+        showMessage(data.message || "Logged in successfully!", "success");
+        sessionStorage.removeItem("acont");
+        localStorage.setItem("name", JSON.stringify(trimmedName));
+        localStorage.setItem("token", JSON.stringify(data));
+        window.location.href = "./dashboard.html";
     })
     .catch(err => {
         console.error(err);
         showMessage("Something went wrong. Please try again.", "error");
     });
 }
+btn.onclick = doLogin;
+pass.addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
+name.addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
 </script>
 </body>
 
