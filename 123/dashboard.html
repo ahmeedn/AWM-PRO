@@ -701,28 +701,6 @@ tbody tr:hover {
     box-shadow: 0 3px 10px rgba(0,0,0,0.15);
 }
 
-
-/* Sharing & إضافات */
-.extras-panel{background:#fff;border-radius:15px;padding:24px;box-shadow:0 5px 20px rgba(0,0,0,.08);margin-top:10px}
-.extras-panel h2{color:#667eea;margin-bottom:12px}
-.share-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
-.share-row input{flex:1;min-width:220px;padding:12px;border:1px solid #d8dce8;border-radius:9px;direction:ltr}
-.share-help{color:#667085;line-height:1.8;margin-top:8px}
-.share-status{margin-top:12px;padding:10px 12px;border-radius:8px;display:none}
-.share-status.success{display:block;background:#ecfdf3;color:#067647}
-.share-status.error{display:block;background:#fef3f2;color:#b42318}
-.share-list{margin-top:20px;display:grid;gap:10px}
-.share-item{border:1px solid #eaecf0;border-radius:10px;padding:12px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
-.readonly-banner{background:#fff7e6;color:#8a5200;border:1px solid #f5d58a;padding:14px 18px;border-radius:12px;margin-bottom:18px;font-weight:600}
-.shared-view{background:#fff;padding:22px;border-radius:14px;box-shadow:0 5px 20px rgba(0,0,0,.08);margin-top:15px;overflow:auto}
-.shared-view table{width:100%;border-collapse:collapse;margin:12px 0 22px}
-.shared-view th,.shared-view td{padding:10px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap}
-.shared-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:15px 0}
-.shared-summary article{background:#f7f8fc;padding:15px;border-radius:10px;text-align:center}
-.shared-summary strong{display:block;color:#667eea;font-size:20px;margin-top:7px}
-body.read-only .container>header~*{display:none!important}
-body.read-only .container>header{margin-bottom:15px}
-
 /* Responsive */
 @media (max-width: 768px) {
     #searchContainer {
@@ -863,7 +841,6 @@ body.read-only .container>header{margin-bottom:15px}
        <div class="tabs">
     <button class="tab-btn active" data-tab="tenants">المستأجرين</button>
     <button class="tab-btn" data-tab="discounts">الخصومات</button>
-    <button class="tab-btn" data-tab="extras">إضافات</button>
 </div>
 <div style="display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap;align-items:center">
 
@@ -925,21 +902,6 @@ body.read-only .container>header{margin-bottom:15px}
             <tbody id="discountsTable"></tbody>
         </table>
     </div>
-</div>
-
-<!-- إضافات: مشاركة الحساب للعرض فقط -->
-<div id="extras" class="tab-content" style="display:none;">
-  <section class="extras-panel">
-    <h2>مشاركة الحساب</h2>
-    <p>أنشئ رابطًا خاصًا يسمح لأي شخص بفتح نسخة للعرض فقط من بيانات الحساب، دون صلاحية الإضافة أو التعديل أو الحذف.</p>
-    <div class="share-row">
-      <button type="button" id="createShareLink" class="btn btn-primary">إنشاء رابط مشاركة</button>
-      <button type="button" id="refreshShareLinks" class="btn btn-secondary">تحديث الروابط</button>
-    </div>
-    <div id="shareStatus" class="share-status" role="status"></div>
-    <div id="shareLinksList" class="share-list"></div>
-    <p class="share-help">يمكن إلغاء أي رابط من قائمة الروابط. لا تشارك الرابط إلا مع الأشخاص المسموح لهم بمشاهدة بياناتك.</p>
-  </section>
 </div>
 <div id="rentModal" class="modal">
   <div class="modal-content">
@@ -1060,8 +1022,7 @@ document.getElementById("screenshotBtn").disabled = true;
 tabButtons.forEach(btn => {
     btn.addEventListener("click", () => {
         const target = btn.dataset.tab; // tenants أو discounts
-        if (target === "discounts") loadDiscounts();
-        if (target === "extras") loadShareLinks();
+        loadDiscounts()
         // إزالة active من كل الأزرار والمحتويات
         tabButtons.forEach(b => b.classList.remove("active"));
         tabContents.forEach(c => c.style.display = "none");
@@ -1072,42 +1033,25 @@ tabButtons.forEach(btn => {
     });
 });
 function relood(){
-    // تحميل البيانات مباشرة عند فتح الصفحة (دون نقر تلقائي على التبويبات)
+    setTimeout(() => {
+    document.querySelector('[data-tab="discounts"]').click();
+setTimeout(() => {
+    document.querySelector('[data-tab="tenants"]').click();
+}, 10);
+}, 20);
 }
-// تحميل البيانات مباشرة عند فتح الصفحة (دون نقر تلقائي على التبويبات)
+setTimeout(() => {
+    document.querySelector('[data-tab="discounts"]').click();
+setTimeout(() => {
+    document.querySelector('[data-tab="tenants"]').click();
+}, 10);
+}, 20);
 
 const api = 'https://asss.pythonanywhere.com'
 
 let username = document.querySelector(".username");
 let logout = document.querySelector("#logout");
-let user = null;
-try {
-    user = JSON.parse(localStorage.getItem("token") || "null");
-} catch (e) {
-    user = localStorage.getItem("token") || null;
-}
-const authToken = typeof user === "string" ? user : (user && user.token ? user.token : "");
-const shareToken = new URLSearchParams(window.location.search).get("share");
-if (!shareToken && !authToken) {
-    window.location.replace("./index.html");
-}
-function handleUnauthorized() {
-    localStorage.removeItem("token");
-    localStorage.removeItem("name");
-    window.location.replace("./index.html");
-}
-function normalizeTenant(item) {
-    if (Array.isArray(item)) {
-        return { id: item[0], name: item[1], price: Number(item[2] || 0), state: item[3], created_at: String(item[4] || "") };
-    }
-    return { id: item.id, name: item.name, price: Number(item.price || 0), state: item.state, created_at: String(item.created_at || "") };
-}
-function normalizeDiscount(item) {
-    if (Array.isArray(item)) {
-        return { id: item[0], name: item[1], price: Number(item[2] || 0), created_at: String(item[3] || "") };
-    }
-    return { id: item.id, name: item.name, price: Number(item.price || 0), created_at: String(item.created_at || "") };
-}
+const user = JSON.parse(localStorage.getItem("token"));
 const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
 tenantDate.value = today
 let allP = 0
@@ -1118,52 +1062,39 @@ let lendone = 0;
 let lenundone = 0;
 let Totaldis = 0;
 async function loadItems() {
-    if (shareToken || !authToken) return;
-    alltotal = 0;
-    total = 0;
-    undone = 0;
-    lendone = 0;
-    lenundone = 0;
     try {
         const res = await fetch(`${api}/items`, {
             method: "GET",
             headers: {
-                "Authorization": "Bearer " + authToken
+                "Authorization": "Bearer " + user.token
             }
         });
-        if (res.status === 401 || res.status === 403) {
-            handleUnauthorized();
-            return;
-        }
-        const raw = await res.json();
-        if (!res.ok) {
-            throw new Error(raw.error || "تعذر تحميل بيانات المستأجرين");
-        }
-        const data = Array.isArray(raw) ? raw : [];
+        const data = await res.json();
 
-        tenantsTable.innerHTML = "";
+        tenantsTable.innerHTML = ""; // امسح الرسالة المؤقتة
 
-        data.forEach(rawItem => {
-            const item = normalizeTenant(rawItem);
-            const statusText = item.state === "paid" ? "مدفوع" : "غير مدفوع";
-            const statusClass = item.state === "paid" ? "paid" : "unpaid";
+        data.forEach(item => {
+            const statusText = item[3] === "paid" ? "مدفوع" : "غير مدفوع";
+            const statusClass = item[3] === "paid" ? "paid" : "unpaid";
 
-            alltotal += item.price;
+            alltotal += item[2]
 
-            if (item.state === "paid") {
-                total += item.price;
-                lendone += 1;
-            } else {
-                undone += item.price;
-                lenundone += 1;
+            if(item[3] == 'paid'){
+                total += item[2]
+                lendone += 1
+            }else{
+undone += item[2]
+lenundone += 1
+
             }
 
+
             const row = document.createElement("tr");
-            row.dataset.id = item.id;
+            row.dataset.id = item[0]
             row.innerHTML = `
-                <td>${escapeShareText(item.name)}</td>
-                <td>${item.price}</td>
-                <td>${escapeShareText(item.created_at ? item.created_at.split("T")[0] : "")}</td>
+                <td>${item[1]}</td>
+                <td>${item[2]}</td>
+                <td>${item[4].split("T")[0]}</td>
                 <td><span class="status ${statusClass}">${statusText}</span></td>
                 <td>
                     <button class="btn-edit">تعديل</button>
@@ -1171,19 +1102,20 @@ async function loadItems() {
                 </td>
             `;
             tenantsTable.appendChild(row);
+
         });
-        allP = data.length;
-        all(alltotal, data.length);
-        plus(total, lendone);
-        unplus(undone, lenundone);
+        allP = data.length
+all(alltotal,data.length)
+plus(total,lendone)
+unplus(undone,lenundone)
     } catch (err) {
-        console.error("loadItems error:", err);
+        console.error(err);
+        window.location.href = "./index.html"
     }
 }
+loadItems()
 
-let savedName = "";
-try { savedName = JSON.parse(localStorage.getItem("name") || '""'); } catch (e) { savedName = localStorage.getItem("name") || ""; }
-if (username && !shareToken) username.textContent = savedName ? `مرحباً، ${savedName}` : "مرحباً";
+username.textContent = `مرحباً، ${JSON.parse(localStorage.getItem("name"))}`
 
 let clickCount = 0; // عداد الضغطات
 
@@ -1229,7 +1161,7 @@ form.onsubmit = async (e) => {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
-                "Authorization": "Bearer " + authToken
+                "Authorization": "Bearer " + user.token
             },
             body: JSON.stringify({
                 name: name,
@@ -1240,15 +1172,11 @@ form.onsubmit = async (e) => {
         });
 
         const data = await res.json();
-        if (res.status === 401 || res.status === 403) {
-            handleUnauthorized();
-            return;
-        }
+window.location.reload()
         if (!res.ok) {
             alert(data.error || "حدث خطأ عند الإضافة");
             return;
         }
-        window.location.reload();
 
         // data يجب أن يحتوي على id الجديد
         const id = data.id; // تأكد من أن السيرفر يرجع {id: ...}
@@ -1300,9 +1228,9 @@ tenantsCount.textContent = `${len.toLocaleString()} مستأجر`
 
 }
 logout.onclick = function(){
-    localStorage.removeItem("name");
-    localStorage.removeItem("token");
-    window.location.replace("./index.html");
+    localStorage.removeItem("name")
+    localStorage.removeItem("token")
+    window.location.reload()
 }
 
 
@@ -1338,7 +1266,7 @@ modalForm.onsubmit = async (e) => {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
-                "Authorization": "Bearer " + authToken
+                "Authorization": "Bearer " + user.token
             },
             body: JSON.stringify({ name, price: amount, created_at: date })
         });
@@ -1386,7 +1314,7 @@ document.addEventListener("click", async (e) => {
         const res = await fetch(`${api}/discounts/${id}`, {
             method: "DELETE",
             headers: {
-                "Authorization": "Bearer " + authToken
+                "Authorization": "Bearer " + user.token
             }
         });
 
@@ -1407,51 +1335,54 @@ document.addEventListener("click", async (e) => {
 });
  
 async function loadDiscounts() {
-    if (shareToken || !authToken) return;
+    
     let totalds = 0;
-    let totaldsC = 0;
+        let totaldsC = 0
     try {
         const res = await fetch(`${api}/discounts`, {
             headers: {
-                "Authorization": "Bearer " + authToken
+                "Authorization": "Bearer " + user.token
             }
         });
-        if (res.status === 401 || res.status === 403) {
-            handleUnauthorized();
-            return;
-        }
-        const raw = await res.json();
-        if (!res.ok) {
-            throw new Error(raw.error || "تعذر تحميل الخصومات");
-        }
-        const data = Array.isArray(raw) ? raw : [];
+
+        const data = await res.json();
         discountsTable.innerHTML = "";
 
-        data.forEach(rawItem => {
-            const item = normalizeDiscount(rawItem);
-            totalds += item.price;
-            totaldsC += 1;
+      
+        data.forEach(item => {
+            totalds += item[2];
+            totaldsC += 1
 
             const row = document.createElement("tr");
-            row.dataset.id = item.id;
+            row.dataset.id = item[0];
             row.innerHTML = `
-                <td>${escapeShareText(item.name)}</td>
-                <td>${item.price}</td>
-                <td>${escapeShareText(item.created_at ? item.created_at.split("T")[0] : "")}</td>
+                <td>${item[1]}</td>
+                <td>${item[2]}</td>
+                <td>${item[3].split("T")[0]}</td>
                 <td>
                     <button class="btn-deleteD">حذف</button>
                 </td>
             `;
             discountsTable.appendChild(row);
         });
-        Totaldis = totalds;
-        const finalll = total - totalds;
-        netTotal.textContent = `${finalll.toLocaleString()} جنيه`;
-        document.getElementById("screenshotBtn").disabled = false;
-        totalDiscounts.textContent = `${totalds.toLocaleString()} جنيه`;
-        discountsCount.textContent = `${totaldsC.toLocaleString()} خصم`;
+        setTimeout(() => {
+   
+
+    const number1 = totalds
+    const number2 = total
+    let finalll = number2 - number1
+    
+const formatted = finalll.toLocaleString(); 
+netTotal.textContent = `${formatted} جنيه`
+document.getElementById("screenshotBtn").disabled = false;
+}, 1000);
+totalDiscounts.textContent = `${totalds.toLocaleString()} جنيه`
+discountsCount.textContent = `${totaldsC.toLocaleString()} خصم`
+
+
     } catch (err) {
-        console.error("loadDiscounts error:", err);
+        console.error(err);
+        window.location.href = "./index.html";
     }
 }
 const screenshotBtn = document.getElementById("screenshotBtn");
@@ -1547,7 +1478,7 @@ rentForm.onsubmit = async (e) => {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json",
-                "Authorization": "Bearer " + authToken
+                "Authorization": "Bearer " + user.token
             },
             body: JSON.stringify(body)
         });
@@ -1594,7 +1525,7 @@ document.addEventListener("click", async (e) => {
         const res = await fetch(`${api}/items/${id}`, {
             method: "DELETE",
             headers: {
-                "Authorization": "Bearer " + authToken
+                "Authorization": "Bearer " + user.token
             }
         });
 
@@ -1746,100 +1677,6 @@ downloadBtn.addEventListener("click", () => {
     });
     saveAs(blob, "تقرير_المستأجرين.doc");
 });
-
-// مشاركة الحساب: يتطلب دعمًا من الخادم لإنشاء روابط آمنة للعرض فقط.
-const shareStatus = document.getElementById("shareStatus");
-const shareLinksList = document.getElementById("shareLinksList");
-function showShareStatus(message, type="success") {
-  if (!shareStatus) return;
-  shareStatus.textContent = message;
-  shareStatus.className = `share-status ${type}`;
-}
-async function shareRequest(path, options={}) {
-  if (!authToken) throw new Error("انتهت جلسة الدخول. سجّل الدخول مرة أخرى.");
-  const response = await fetch(`${api}${path}`, {
-    ...options,
-    headers: { ...(options.headers || {}), "Authorization": "Bearer " + authToken,
-      ...(options.body ? {"Content-Type":"application/json"} : {}) }
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || data.message || "تعذر تنفيذ الطلب");
-  return data;
-}
-async function loadShareLinks() {
-  if (shareToken) return;
-  try {
-    const data = await shareRequest("/shares");
-    const links = Array.isArray(data) ? data : (data.shares || []);
-    shareLinksList.innerHTML = "";
-    if (!links.length) { shareLinksList.textContent = "لا توجد روابط مشاركة حتى الآن."; return; }
-    links.forEach(link => {
-      const item = document.createElement("div"); item.className = "share-item";
-      const info = document.createElement("span");
-      info.textContent = `${link.created_at ? new Date(link.created_at).toLocaleString("ar-EG") + " — " : ""}${link.active === false ? "ملغي" : "رابط نشط"}`;
-      const actions = document.createElement("div"); actions.className = "share-row";
-      const url = link.url || `${location.origin}${location.pathname}?share=${encodeURIComponent(link.token || "")}`;
-      const copy = document.createElement("button"); copy.className="btn btn-secondary"; copy.textContent="نسخ الرابط";
-      copy.onclick = async () => { try { await navigator.clipboard.writeText(url); showShareStatus("تم نسخ رابط المشاركة."); } catch { showShareStatus("تعذر النسخ تلقائيًا. افتح الرابط وانسخه يدويًا.","error"); } };
-      actions.append(copy);
-      if (link.active !== false) {
-        const revoke = document.createElement("button"); revoke.className="btn btn-danger"; revoke.textContent="إلغاء الرابط";
-        revoke.onclick = async () => { if (!confirm("هل تريد إلغاء رابط المشاركة؟")) return; try { await shareRequest(`/shares/${encodeURIComponent(link.id || link.token)}`, {method:"DELETE"}); showShareStatus("تم إلغاء الرابط."); loadShareLinks(); } catch(e) { showShareStatus(e.message,"error"); } };
-        actions.append(revoke);
-      }
-      item.append(info, actions); shareLinksList.append(item);
-    });
-  } catch(e) { showShareStatus(e.message,"error"); }
-}
-document.getElementById("createShareLink")?.addEventListener("click", async () => {
-  try {
-    const result = await shareRequest("/shares", {method:"POST", body:JSON.stringify({permission:"read_only"})});
-    if (!result.url && !result.token) throw new Error("استجابة الخادم لا تحتوي على رابط مشاركة.");
-    showShareStatus("تم إنشاء رابط مشاركة للعرض فقط.");
-    await loadShareLinks();
-    const url = result.url || `${location.origin}${location.pathname}?share=${encodeURIComponent(result.token)}`;
-    try { await navigator.clipboard.writeText(url); showShareStatus("تم إنشاء الرابط ونسخه. يمكنك إرساله للشخص المطلوب."); }
-    catch { showShareStatus("تم إنشاء الرابط. انسخه من قائمة الروابط أدناه."); }
-  } catch(e) { showShareStatus(e.message,"error"); }
-});
-document.getElementById("refreshShareLinks")?.addEventListener("click", loadShareLinks);
-
-// صفحة المشاهدة العامة لا تستخدم جلسة المالك ولا تعرض أي أدوات تعديل.
-async function renderReadOnlyShare() {
-  document.body.classList.add("read-only");
-  const container = document.querySelector(".container");
-  const header = container.querySelector("header");
-  const view = document.createElement("main"); view.className="shared-view";
-  view.innerHTML = '<div class="readonly-banner">وضع المشاهدة فقط — لا يمكنك إضافة البيانات أو تعديلها أو حذفها.</div><p>جارٍ تحميل البيانات المشتركة...</p>';
-  container.append(view);
-  if (header) header.querySelector(".username").textContent = "عرض حساب مشترك";
-  const logoutButton = document.getElementById("logout"); if (logoutButton) logoutButton.style.display="none";
-  try {
-    const response = await fetch(`${api}/shares/${encodeURIComponent(shareToken)}`);
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "الرابط غير صالح أو تم إلغاؤه.");
-    const summary = data.summary || {};
-    const items = data.items || data.tenants || [];
-    const discounts = data.discounts || [];
-    const money = value => `${Number(value || 0).toLocaleString("ar-EG")} جنيه`;
-    view.innerHTML = '<div class="readonly-banner">وضع المشاهدة فقط — هذه البيانات للعرض دون أي صلاحية للتعديل.</div>' +
-      `<h2>${escapeShareText(data.owner_name || data.owner || "الحساب المشترك")}</h2>`+
-      `<div class="shared-summary"><article>إجمالي الإيجارات<strong>${money(summary.total_all)}</strong></article><article>المدفوع<strong>${money(summary.total_paid)}</strong></article><article>غير المدفوع<strong>${money(summary.total_unpaid)}</strong></article><article>الخصومات<strong>${money(summary.total_discounts)}</strong></article><article>الصافي<strong>${money(summary.net_total)}</strong></article></div>`+
-      '<h3>المستأجرون</h3>'+sharedTable(items,["الاسم","المبلغ","التاريخ","الحالة"])+
-      '<h3>الخصومات</h3>'+sharedTable(discounts,["الاسم","المبلغ","التاريخ"]);
-  } catch(e) { view.innerHTML = `<div class="readonly-banner">${escapeShareText(e.message)}</div>`; }
-}
-function escapeShareText(value) { return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function sharedTable(rows, headers) {
-  const normalized = rows.map(row => Array.isArray(row) ? row : [row.name, row.price ?? row.amount, row.created_at ?? row.date, row.state ?? row.status]);
-  return '<div style="overflow:auto"><table><thead><tr>'+headers.map(h=>`<th>${h}</th>`).join("")+'</tr></thead><tbody>'+normalized.map(row=>'<tr>'+headers.map((_,i)=>`<td>${escapeShareText(row[i] ?? "")}</td>`).join("")+'</tr>').join("")+'</tbody></table></div>';
-}
-if (shareToken) {
-    renderReadOnlyShare();
-} else if (authToken) {
-    loadItems().then(() => loadDiscounts());
-}
-
 </script>
 </body>
 </html>
