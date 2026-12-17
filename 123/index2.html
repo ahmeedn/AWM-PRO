@@ -70,7 +70,7 @@
 <div class="main">
   <h1><span style="color: blue;">C</span>reate <span style="color: blue;">A</span>ccount</h1>
 
- <div id="message" style="display:none; padding:10px; border-radius:6px; text-align:center;"></div> <input class="name" minlength="5" maxlength="11" type="text" placeholder="name"> <input class="pass" type="text" placeholder="password">
+ <div id="message" style="display:none; padding:10px; border-radius:6px; text-align:center;"></div> <input class="name" minlength="5" maxlength="11" type="text" placeholder="name"> <input class="pass" type="password" placeholder="password">
 
   <button class="btn">Sign Up</button>
 
@@ -104,10 +104,15 @@ function showMessage(text, type="error") {
 
         btn.onclick = function(){
      
-        if(name.value.length < 5 || name.value.length > 11){
-        showMessage("Name must be between 6 and 11 characters", "error");
-        return; 
-    }
+        const trimmedName = name.value.trim();
+        if (trimmedName.length < 5 || trimmedName.length > 11) {
+            showMessage("Name must be between 5 and 11 characters", "error");
+            return;
+        }
+        if (pass.value.length < 8) {
+            showMessage("Password must be at least 8 characters", "error");
+            return;
+        }
             
 
                     fetch("https://asss.pythonanywhere.com/signup", {
@@ -116,26 +121,27 @@ function showMessage(text, type="error") {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify(
-                {"name":name.value,"password":pass.value}
+                {"name":trimmedName,"password":pass.value}
             )
             
-        }).then(res => res.json())
-.then(data => {
-    console.log(data.error)
+        }).then(async res => {
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.error) {
+                showMessage(data.error || "Sign up failed.", "error");
+                return;
+            }
+            showMessage(data.message || "Account created successfully!", "success");
+            sessionStorage.setItem("acont", JSON.stringify({
+                name: trimmedName,
+                pas: pass.value
+            }));
+            window.location.href = "./index.html";
+        })
+        .catch(err => {
+            console.error(err);
+            showMessage("Something went wrong. Please try again.", "error");
+        });
 
-              if(data.error){
-            showMessage(data.error, "error");
-        } else {
-            showMessage(data.message || "Logged in successfully!", "success");
-              sessionStorage.setItem("acont", JSON.stringify({
-  name: name.value,
-  pas: pass.value
-}));
-            window.location.href ='./index1.html'
-        }
- 
-    
-}).catch(err => console.error(err));
      
         }
         
